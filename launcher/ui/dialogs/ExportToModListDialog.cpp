@@ -32,14 +32,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 
-const QHash<ExportToModList::Formats, QString> ExportToModListDialog::exampleLines = {
-    { ExportToModList::HTML, "<li><a href=\"{url}\">{name}</a> [{version}] by {authors}</li>" },
-    { ExportToModList::MARKDOWN, "[{name}]({url}) [{version}] by {authors}" },
-    { ExportToModList::PLAINTXT, "{name} ({url}) [{version}] by {authors}" },
-    { ExportToModList::JSON, R"({"name":"{name}","url":"{url}","version":"{version}","authors":"{authors}"},)" },
-    { ExportToModList::CSV, "{name},{url},{version},\"{authors}\"" },
-};
-
 ExportToModListDialog::ExportToModListDialog(QString name, QList<Mod*> mods, QWidget* parent)
     : QDialog(parent), m_mods(std::move(mods)), m_templateChanged(false), m_name(std::move(name)), m_ui(new Ui::ExportToModListDialog)
 {
@@ -56,9 +48,7 @@ ExportToModListDialog::ExportToModListDialog(QString name, QList<Mod*> mods, QWi
     connect(m_ui->urlButton, &QPushButton::clicked, this, [this](bool) { addExtra(ExportToModList::Url); });
     connect(m_ui->filenameButton, &QPushButton::clicked, this, [this](bool) { addExtra(ExportToModList::FileName); });
     connect(m_ui->templateText, &QTextEdit::textChanged, this, [this] {
-        if (m_ui->templateText->toPlainText() != exampleLines[m_format]) {
-            m_ui->formatComboBox->setCurrentIndex(5);
-        }
+        m_ui->formatComboBox->setCurrentIndex(5);
         triggerImp();
     });
     connect(m_ui->copyButton, &QPushButton::clicked, this, [this](bool) {
@@ -157,7 +147,16 @@ void ExportToModListDialog::triggerImp()
         case ExportToModList::CSV:
             break;
     }
-    auto exampleLine = exampleLines[m_format];
+
+    ExportToModList::ResourceProps placeholderProps{
+        .name = "{name}",
+        .homepage = "{homepage}",
+        .version = "{version}",
+        .authors = { "{authors}" },
+        .fileName = "{filename}",
+    };
+    auto exampleLine = placeholderProps.format(m_format, opt);
+    QSignalBlocker templateTextBlocker(m_ui->templateText);
     if (!m_templateChanged && m_ui->templateText->toPlainText() != exampleLine) {
         m_ui->templateText->setPlainText(exampleLine);
     }
